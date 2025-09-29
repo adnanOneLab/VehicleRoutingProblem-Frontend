@@ -103,9 +103,10 @@ export default function Layout() {
           <Sidebar handleLogout={() => setIsLogoutModal(true)} isMobile={true} onLinkClick={handleSidebarClose} />
         </Drawer>
 
+        {/* Permanent Drawer - appears only on screens >900px */}
         <Drawer
           variant="permanent"
-          sx={{ display: { xs: "none", sm: "block" }, position: "relative", "& .MuiDrawer-paper": { boxSizing: "border-box", width: drawerOpen ? "12rem" : DRAWER_WIDTH.DESKTOP, backgroundColor: "var(--sidebar-bg)", transition: "width 0.3s ease-in-out", overflowX: "hidden" } }}
+          sx={{ display: windowWidth > 900 ? "block" : "none", position: "relative", "& .MuiDrawer-paper": { boxSizing: "border-box", width: drawerOpen ? "12rem" : DRAWER_WIDTH.DESKTOP, backgroundColor: "var(--sidebar-bg)", transition: "width 0.3s ease-in-out", overflowX: "hidden" } }}
           open={drawerOpen}
         >
           <Sidebar
