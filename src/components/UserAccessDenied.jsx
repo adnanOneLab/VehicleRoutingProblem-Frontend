@@ -29,10 +29,10 @@ const UserAccessDenied = ({ email, name }) => {
           borderRadius: 2,
         }}
       >
-        <Typography variant="h5" component="h2" gutterBottom>
+        <Typography variant="h5" component="h2" gutterBottom className="font-francois">
           Access Denied
         </Typography>
-        <Typography variant="body1" color="text.secondary" paragraph>
+        <Typography variant="body1" color="text.secondary" paragraph className="font-biryani">
           User <strong>{email || name}</strong> does not have access to this application.
         </Typography>
         <CommonButton

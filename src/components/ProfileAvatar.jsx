@@ -118,6 +118,7 @@ const ProfileAvatar = ({ handleLogout, size = "medium" }) => {
               <EmailIcon sx={{ fontSize: '16px', color: darkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.6)' }} />
               <Typography
                 variant="body2"
+                className="font-biryani"
                 sx={{
                   fontSize: { xs: "13px", sm: "14px" },
                   color: darkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.6)',
@@ -143,6 +144,7 @@ const ProfileAvatar = ({ handleLogout, size = "medium" }) => {
           <LogoutIcon sx={{ fontSize: { xs: "20px", sm: "22px" } }} />
           <Typography
             variant="body2"
+            className="font-biryani"
             sx={{
               fontSize: { xs: "14px", sm: "15px" },
               fontWeight: 500

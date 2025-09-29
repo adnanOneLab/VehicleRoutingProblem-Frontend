@@ -41,7 +41,7 @@ export default function Sidebar({
       <div className="flex items-center w-full px-4">
         <img src={logo} alt="Logo" className="w-8" />
         {drawerOpen && (
-          <span className="text-white text-md font-medium ml-2 whitespace-nowrap">
+          <span className="text-white text-md font-francois font-medium ml-2 whitespace-nowrap">
             Wise Agent
           </span>
         )}
@@ -86,7 +86,7 @@ export default function Sidebar({
                   }`}
                 >
                   <div className="flex justify-center text-2xl">{i.icon}</div>
-                  {drawerOpen && <span className="ml-2 text-sm">{i.label}</span>}
+                  {drawerOpen && <span className="ml-2 text-sm font-biryani">{i.label}</span>}
                 </div>
               </Link>
             </Tooltip>
