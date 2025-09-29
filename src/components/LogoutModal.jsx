@@ -1,19 +1,7 @@
 import { Dialog, DialogContent } from "@mui/material";
 import { useThemeContext } from "../context/ThemeContext";
 import { useAuth0 } from "@auth0/auth0-react";
-
-const Button = ({ children, variant = 'contained', onClick }) => (
-  <button
-    onClick={onClick}
-    className={
-      variant === 'outlined'
-        ? 'px-4 py-2 rounded border border-gray-400'
-        : 'px-4 py-2 rounded bg-blue-600 text-white'
-    }
-  >
-    {children}
-  </button>
-)
+import CommonButton from "./CommonButton";
 
 const LogoutModal = ({ open, onClose }) => {
   const handleCloseModal = () => {
@@ -48,14 +36,14 @@ const LogoutModal = ({ open, onClose }) => {
           </p>
         </DialogContent>
         <div className="flex justify-between p-2 !px-5">
-          <Button onClick={(e) => {
+          <CommonButton onClick={(e) => {
             e.preventDefault();
             onClose(false)
-          }} variant="outlined">No</Button>
-          <Button onClick={(e) => {
+          }} variant="outline" size="md">No</CommonButton>
+          <CommonButton onClick={(e) => {
             e.preventDefault();
             logout({ logoutParams: { returnTo: window.location.origin } })
-          }} variant="contained">Yes</Button>
+          }} variant="filled" size="md">Yes</CommonButton>
         </div>
       </form>
     </Dialog>

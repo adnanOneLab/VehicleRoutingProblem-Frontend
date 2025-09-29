@@ -1,6 +1,7 @@
 import { useAuth0 } from "@auth0/auth0-react";
-import { Box, Typography, Button, Paper } from "@mui/material";
+import { Box, Typography, Paper } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import CommonButton from "./CommonButton";
 
 const UserAccessDenied = ({ email, name }) => {
   const { logout } = useAuth0();
@@ -34,20 +35,20 @@ const UserAccessDenied = ({ email, name }) => {
         <Typography variant="body1" color="text.secondary" paragraph>
           User <strong>{email || name}</strong> does not have access to this application.
         </Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<LogoutIcon />}
+        <CommonButton
+          variant="filled"
+          size="md"
+          icon={<LogoutIcon />}
           onClick={handleLogout}
-          sx={{ mt: 2 }}
+          style={{ marginTop: 16 }}
         >
           Logout
-        </Button>
+        </CommonButton>
       </Paper>
     </Box>
   );
 };
 
-export default UserAccessDenied; 
+export default UserAccessDenied;
 
 

@@ -1,0 +1,21 @@
+/* ...existing code... */
+
+/* Animated gradient for CommonButton filled variant */
+@keyframes gradient-move {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+.btn-animated-gradient {
+  background: linear-gradient(90deg, #236689, #41D87B, #236689 120%);
+  background-size: 200% 200%;
+  transition: background-position 0.25s, box-shadow 0.25s, transform 0.18s;
+}
+.btn-animated-gradient:hover,
+.btn-animated-gradient:focus-visible {
+  animation: gradient-move 1.2s linear forwards;
+  background-position: 100% 50%;
+  filter: brightness(0.98) drop-shadow(0 2px 10px #41D87B44);
+  transform: scale(1.01);
+}
+
+/* ...existing code... */
