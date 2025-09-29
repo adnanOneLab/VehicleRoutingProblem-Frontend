@@ -7,10 +7,12 @@ import LoadingComponent from './components/LoadingComponent'
 import UserAccessDenied from './components/UserAccessDenied'
 import Layout from './pages/Layout'
 import { useGetUserProfileQuery } from './services/userApi'
+import { useThemeFavicon } from './hooks/useThemeFavicon'
 
 function Home() { return <div className="theme-text-auto">Home</div> }
 
 function AppContent() {
+  useThemeFavicon()
   const { isLoading, isAuthenticated, user } = useAuth0()
   const { data: userProfile, isLoading: isProfileLoading } = useGetUserProfileQuery(undefined, { skip: !isAuthenticated })
 
@@ -32,7 +34,7 @@ function AppContent() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<Home />} />
+        <Route index element={<Home />} />
       </Route>
     </Routes>
   )

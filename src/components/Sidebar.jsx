@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { TbSmartHome } from "react-icons/tb";
-import logo from "../assets/react.svg";
+import logo from "../assets/logo-white.png";
 import { CgFileDocument } from "react-icons/cg";
 import { BsChatDots } from "react-icons/bs";
 import { IconButton, Tooltip } from "@mui/material";
@@ -41,8 +41,8 @@ export default function Sidebar({
       <div className="flex items-center w-full px-4">
         <img src={logo} alt="Logo" className="w-8" />
         {drawerOpen && (
-          <span className="text-white text-md font-medium ml-2">
-            Wise Sales Agent
+          <span className="text-white text-md font-medium ml-2 whitespace-nowrap">
+            Wise Agent
           </span>
         )}
 

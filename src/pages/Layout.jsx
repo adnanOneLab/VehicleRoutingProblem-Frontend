@@ -90,7 +90,7 @@ export default function Layout() {
         </AppBar>
       )}
 
-      <Box component="nav" sx={{ width: { md: DRAWER_WIDTH.DESKTOP }, flexShrink: { md: 0 } }} aria-label="sidebar navigation">
+      <Box component="nav" sx={{ width: { md: effectiveDrawerWidth }, flexShrink: { md: 0 } }} aria-label="sidebar navigation">
         <Drawer
           container={container}
           variant="temporary"

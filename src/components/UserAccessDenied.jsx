@@ -32,7 +32,7 @@ const UserAccessDenied = ({ email, name }) => {
           Access Denied
         </Typography>
         <Typography variant="body1" color="text.secondary" paragraph>
-          User <strong>{name || email}</strong> does not have access to this application.
+          User <strong>{email || name}</strong> does not have access to this application.
         </Typography>
         <Button
           variant="contained"
