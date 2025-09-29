@@ -1,5 +1,32 @@
 # Wise Sales React Template
 
+## Using This Template With Your Company's GitLab
+
+To start a new project from this template in your company's GitLab:
+
+1. **Create a New Repository**
+   - Go to your company's GitLab, create a new (empty) project/repo. Do not initialize with a README.
+   - Copy the SSH or HTTPS URL of your new GitLab repo (`git@gitlab.com:<group>/<project>.git` or `https://gitlab.com/<group>/<project>.git`).
+
+2. **Update Git Remote**
+   - Inside your project folder (where this template is cloned):
+     ```sh
+     git remote set-url origin <your_gitlab_repo_url>
+     ```
+   - Check the remote:
+     ```sh
+     git remote -v
+     ```
+
+3. **Push Code to Your GitLab**
+   - Push all branches and tags to your own repository:
+     ```sh
+     git push --all origin
+     git push --tags origin
+     ```
+
+---
+
 A React template using Vite, MUI, Auth0, Redux Toolkit, and best practices for modern SPAs.
 
 ---
