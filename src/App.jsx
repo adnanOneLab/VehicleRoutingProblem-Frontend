@@ -9,7 +9,14 @@ import Layout from './pages/Layout'
 import { useGetUserProfileQuery } from './services/userApi'
 import { useThemeFavicon } from './hooks/useThemeFavicon'
 
-function Home() { return <div className="theme-text-auto">Home</div> }
+function Home() {
+  return (
+    <div className="theme-text-auto">
+      <h1 className="text-3xl font-francois mb-2">Home</h1>
+      <p className="font-biryani text-base">Welcome to the Wise Sales Agent template app!</p>
+    </div>
+  )
+}
 
 function AppContent() {
   useThemeFavicon()
@@ -59,7 +66,6 @@ function ProtectedRoute({ children }) {
 
   return children
 }
-
 
 function App() {
   return <AppContent />

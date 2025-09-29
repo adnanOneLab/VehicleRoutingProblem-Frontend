@@ -28,9 +28,9 @@ export default function TopToolBar({ handleLogout }) {
       <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center' }}>
         <h5
           className={`
-            font-medium whitespace-nowrap overflow-hidden text-2xl text-ellipsis
+            font-francois font-medium whitespace-nowrap overflow-hidden text-2xl text-ellipsis
             ${subTitle
-              ? `uppercase font-francois ${darkMode ? 'text-[#7AB8FF]' : 'text-[#356F9F]'}`
+              ? `${darkMode ? 'text-[#7AB8FF]' : 'text-[#356F9F]'}`
               : `${darkMode ? 'text-white' : 'text-[#1B2531]'}`
             }
             sm:normal-case sm:font-inherit ${darkMode ? 'sm:text-gray-300' : 'sm:text-gray-600'}

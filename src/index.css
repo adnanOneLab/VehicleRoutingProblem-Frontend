@@ -79,3 +79,11 @@ body {
   background-color: var(--bg-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
 }
+
+/* Tailwind Custom Font Utilities */
+.font-francois {
+  font-family: 'Francois One', sans-serif;
+}
+.font-biryani {
+  font-family: 'Biryani', sans-serif;
+}

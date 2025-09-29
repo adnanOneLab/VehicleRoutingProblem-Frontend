@@ -16,10 +16,10 @@ const LoadingComponent = () => {
           </div>
         </div>
         <div className="flex flex-col items-center gap-2 text-center">
-          <h2 className="text-2xl md:text-3xl font-semibold theme-text-primary animate-fade-in">
+          <h2 className="text-2xl md:text-3xl font-francois theme-text-primary animate-fade-in">
             Welcome to Wise Sales Agent
           </h2>
-          <p className="theme-text-secondary animate-slide-up text-base md:text-lg">
+          <p className="font-biryani theme-text-secondary animate-slide-up text-base md:text-lg">
             Preparing your intelligent workspace...
           </p>
         </div>
