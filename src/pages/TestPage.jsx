@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Truck, MapPin, Clock, Package, Plus, Trash2, Play, Map as MapIcon, CheckCircle, AlertCircle, Info, ChevronDown, ChevronUp } from 'lucide-react';
-import { useSolveVRPMutation, useGetGoogleMapsDistanceMatrixMutation } from '../services/mapsOR';
+import { Truck, MapPin, Clock, Package, Plus, Trash2, Play, Map as MapIcon, CheckCircle, AlertCircle, Info, ChevronDown, ChevronUp, ArrowRight, Users } from 'lucide-react';
+import { useSolveVRPMutation, useSolvePDPMutation, useGetGoogleMapsDistanceMatrixMutation } from '../services/mapsOR';
 import { getGoogleMapsRoute } from '../utils/googleMapsRouting';
 
 export default function VRPConfigUI() {
@@ -34,10 +34,33 @@ export default function VRPConfigUI() {
     { start: 480, end: 720 }        // Location 4: 8:00 AM - 12:00 PM
   ]);
 
+  // Old VRP state (keeping for backward compatibility)
   const [demands, setDemands] = useState([0, 10, -10, -10, 10]);
   const [numVehicles, setNumVehicles] = useState(3);
   const [vehicleCapacity, setVehicleCapacity] = useState(10);
+  
+  // New Transfer Request state
+  const [transferRequests, setTransferRequests] = useState([
+    {
+      id: 0,
+      pickup_location: 1,
+      delivery_location: 2,
+      passengers: 4,
+      arrival_time_at_pickup: 600, // 10:00 AM
+      pickup_time_window: [600, 720], // 10:00 AM - 12:00 PM
+      delivery_time_window: [720, 900] // 12:00 PM - 3:00 PM
+    }
+  ]);
+  
+  // Vehicles with different capacities and start locations
+  const [vehicles, setVehicles] = useState([
+    { id: 0, capacity: 10, start_location: 0, start_time: 480 }, // Starts at Garage, 8:00 AM
+    { id: 1, capacity: 8, start_location: 2, start_time: 0 },  // Starts at Hotel A, available all day
+    { id: 2, capacity: 12, start_location: 1, start_time: 0 }   // Starts at Airport A
+  ]);
+  
   const [selectedLocation, setSelectedLocation] = useState(null);
+  const [selectedRequest, setSelectedRequest] = useState(null);
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [solution, setSolution] = useState(null);
   const [error, setError] = useState(null);
@@ -45,9 +68,11 @@ export default function VRPConfigUI() {
   const [isLoadingRoutes, setIsLoadingRoutes] = useState(false);
   const [useGoogleMaps, setUseGoogleMaps] = useState(false); // Toggle for Google Maps vs OSRM
   const [showInstructions, setShowInstructions] = useState(true); // Instructions panel visibility
+  const [useTransferRequests, setUseTransferRequests] = useState(true); // Toggle between old VRP and new transfer requests
 
   // RTK Query hooks
   const [solveVRP, { isLoading: isSolving }] = useSolveVRPMutation();
+  const [solvePDP, { isLoading: isSolvingPDP }] = useSolvePDPMutation();
   const [getGoogleMapsDistanceMatrix] = useGetGoogleMapsDistanceMatrixMutation();
 
   // Calculate distance between two coordinates using Haversine formula
@@ -361,6 +386,85 @@ export default function VRPConfigUI() {
     return { errors, warnings };
   };
 
+  // Add transfer request
+  const addTransferRequest = () => {
+    const newId = transferRequests.length > 0 
+      ? Math.max(...transferRequests.map(r => r.id)) + 1 
+      : 0;
+    
+    const newRequest = {
+      id: newId,
+      pickup_location: locations.length > 1 ? 1 : 0,
+      delivery_location: locations.length > 2 ? 2 : (locations.length > 1 ? 1 : 0),
+      passengers: 4,
+      arrival_time_at_pickup: 600, // 10:00 AM default
+      pickup_time_window: [600, 720], // 10:00 AM - 12:00 PM
+      delivery_time_window: [720, 900] // 12:00 PM - 3:00 PM
+    };
+    
+    setTransferRequests([...transferRequests, newRequest]);
+    setSelectedRequest(newId);
+  };
+
+  // Remove transfer request
+  const removeTransferRequest = (requestId) => {
+    setTransferRequests(transferRequests.filter(r => r.id !== requestId));
+    if (selectedRequest === requestId) {
+      setSelectedRequest(null);
+    }
+  };
+
+  // Update transfer request
+  const updateTransferRequest = (requestId, field, value) => {
+    setTransferRequests(transferRequests.map(req => {
+      if (req.id === requestId) {
+        const updated = { ...req, [field]: value };
+        
+        // Auto-update time windows if arrival_time_at_pickup changes
+        if (field === 'arrival_time_at_pickup') {
+          const arrival = parseInt(value) || 600;
+          updated.pickup_time_window = [arrival, arrival + 120];
+          updated.delivery_time_window = [arrival + 120, arrival + 300];
+        }
+        
+        return updated;
+      }
+      return req;
+    }));
+  };
+
+  // Add vehicle
+  const addVehicle = () => {
+    const newId = vehicles.length > 0 
+      ? Math.max(...vehicles.map(v => v.id)) + 1 
+      : 0;
+    
+    const newVehicle = {
+      id: newId,
+      capacity: 10,
+      start_location: 0,
+      start_time: 0
+    };
+    
+    setVehicles([...vehicles, newVehicle]);
+  };
+
+  // Remove vehicle
+  const removeVehicle = (vehicleId) => {
+    if (vehicles.length <= 1) {
+      alert('You need at least one vehicle!');
+      return;
+    }
+    setVehicles(vehicles.filter(v => v.id !== vehicleId));
+  };
+
+  // Update vehicle
+  const updateVehicle = (vehicleId, field, value) => {
+    setVehicles(vehicles.map(v => 
+      v.id === vehicleId ? { ...v, [field]: field === 'capacity' || field === 'start_location' || field === 'start_time' ? parseInt(value) || 0 : value } : v
+    ));
+  };
+
   const handleSolve = async () => {
     setError(null);
     setSolution(null);
@@ -368,22 +472,41 @@ export default function VRPConfigUI() {
     setIsLoadingRoutes(true);
 
     try {
-      // Validate time windows first
-      const validation = validateTimeWindows();
-      
-      if (validation.errors.length > 0) {
-        setIsLoadingRoutes(false);
-        setError(
-          `Invalid time windows:\n${validation.errors.join('\n')}\n\n` +
-          `Please fix these errors before solving.`
-        );
-        return;
-      }
-
-      // Show warnings but allow solving
-      if (validation.warnings.length > 0) {
-        console.warn('Time window warnings:', validation.warnings);
-        // Optionally show warnings in a non-blocking way
+      // Validate transfer requests
+      if (useTransferRequests) {
+        if (transferRequests.length === 0) {
+          setIsLoadingRoutes(false);
+          setError('Please add at least one transfer request.');
+          return;
+        }
+        
+        if (vehicles.length === 0) {
+          setIsLoadingRoutes(false);
+          setError('Please add at least one vehicle.');
+          return;
+        }
+        
+        // Validate transfer requests
+        for (const req of transferRequests) {
+          if (req.pickup_location === req.delivery_location) {
+            setIsLoadingRoutes(false);
+            setError(`Transfer Request ${req.id}: Pickup and delivery locations cannot be the same.`);
+            return;
+          }
+          if (req.passengers <= 0) {
+            setIsLoadingRoutes(false);
+            setError(`Transfer Request ${req.id}: Number of passengers must be greater than 0.`);
+            return;
+          }
+        }
+      } else {
+        // Old VRP validation
+        const validation = validateTimeWindows();
+        if (validation.errors.length > 0) {
+          setIsLoadingRoutes(false);
+          setError(`Invalid time windows:\n${validation.errors.join('\n')}\n\nPlease fix these errors before solving.`);
+          return;
+        }
       }
 
       // If Google Maps is enabled, update distance matrix first
@@ -394,59 +517,85 @@ export default function VRPConfigUI() {
           if (result.distance_matrix) {
             matrixToUse = result.distance_matrix;
             setDistanceMatrix(result.distance_matrix);
-          } else {
-            console.warn('Google Maps matrix not available, using current matrix');
           }
         } catch (err) {
           console.warn('Google Maps distance matrix failed, using current matrix:', err);
-          // Continue with existing matrix
         }
       }
 
-      const data = {
-        distance_matrix: matrixToUse,
-        time_windows: timeWindows.map(tw => [tw.start, tw.end]),
-        demands: demands,
-        vehicle_capacities: Array(numVehicles).fill(vehicleCapacity),
-        num_vehicles: numVehicles,
-        depot: 0,
-        locations: locations.map(loc => ({
-          name: loc.name,
-          lat: loc.lat,
-          lng: loc.lng,
-          type: loc.type
-        }))
-      };
+      if (useTransferRequests) {
+        // Use new transfer request format
+        const pdpData = {
+          locations: locations.map(loc => ({
+            id: loc.id,
+            name: loc.name,
+            lat: loc.lat,
+            lng: loc.lng,
+            type: loc.type
+          })),
+          vehicles: vehicles.map(v => ({
+            id: v.id,
+            capacity: v.capacity,
+            start_location: v.start_location,
+            start_time: v.start_time
+          })),
+          transfer_requests: transferRequests.map(req => ({
+            id: req.id,
+            pickup_location: req.pickup_location,
+            delivery_location: req.delivery_location,
+            passengers: req.passengers,
+            arrival_time_at_pickup: req.arrival_time_at_pickup,
+            pickup_time_window: req.pickup_time_window,
+            delivery_time_window: req.delivery_time_window
+          })),
+          distance_matrix: matrixToUse
+        };
 
-      const result = await solveVRP(data).unwrap();
-      setSolution(result.solution);
+        const result = await solvePDP(pdpData).unwrap();
+        setSolution(result.solution);
+        
+        console.log('PDP Solution:', result.solution);
+        await visualizeRoutes(result.solution);
+      } else {
+        // Old VRP format
+        const data = {
+          distance_matrix: matrixToUse,
+          time_windows: timeWindows.map(tw => [tw.start, tw.end]),
+          demands: demands,
+          vehicle_capacities: Array(numVehicles).fill(vehicleCapacity),
+          num_vehicles: numVehicles,
+          depot: 0,
+          locations: locations.map(loc => ({
+            name: loc.name,
+            lat: loc.lat,
+            lng: loc.lng,
+            type: loc.type
+          }))
+        };
+
+        const result = await solveVRP(data).unwrap();
+        setSolution(result.solution);
+        
+        console.log('VRP Solution:', result.solution);
+        await visualizeRoutes(result.solution);
+      }
       
-      // Log route information for debugging
-      console.log('VRP Solution:', result.solution);
-      console.log('Number of routes:', result.solution.routes?.length);
-      result.solution.routes?.forEach((route) => {
-        const activeStops = route.stops?.filter(s => s.location_index !== 0).length || 0;
-        console.log(`Vehicle ${route.vehicle_id + 1}: ${activeStops} stops, ${route.total_distance} km`);
-      });
-      
-      await visualizeRoutes(result.solution);
       setIsLoadingRoutes(false);
     } catch (err) {
-      console.error('VRP Solve Error:', err);
-      let errorMessage = err.data?.error || err.message || 'Failed to solve VRP problem';
+      console.error('Solve Error:', err);
+      let errorMessage = err.data?.error || err.message || 'Failed to solve routing problem';
       
-      // Provide helpful guidance for common errors
       if (errorMessage.includes('No solution found') || errorMessage.includes('No solution')) {
         errorMessage = `No solution found. This usually means:\n\n` +
           `• Time windows are too restrictive\n` +
-          `• Not enough vehicles for the number of locations\n` +
-          `• Time windows don't allow enough travel time between locations\n` +
-          `• Capacity constraints cannot be satisfied\n\n` +
+          `• Not enough vehicles for the number of requests\n` +
+          `• Vehicle capacities are too small for passenger counts\n` +
+          `• Time windows don't allow enough travel time\n\n` +
           `Try:\n` +
-          `• Widen time windows (give at least 2-3 hours per location)\n` +
+          `• Widen time windows\n` +
           `• Add more vehicles\n` +
-          `• Increase vehicle capacity\n` +
-          `• Remove or adjust conflicting time windows`;
+          `• Increase vehicle capacities\n` +
+          `• Adjust arrival times`;
       }
       
       setError(errorMessage);
@@ -1013,6 +1162,27 @@ export default function VRPConfigUI() {
               <p className="text-gray-600 mt-2">Click on map to add locations, drag to reposition</p>
             </div>
             <div className="flex flex-col items-end gap-3">
+              {/* Mode Toggle */}
+              <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <input
+                    type="checkbox"
+                    id="useTransferRequests"
+                    checked={useTransferRequests}
+                    onChange={(e) => setUseTransferRequests(e.target.checked)}
+                    className="rounded"
+                  />
+                  <label htmlFor="useTransferRequests" className="text-sm font-semibold text-indigo-900 cursor-pointer">
+                    Use Transfer Requests (Pickup & Delivery)
+                  </label>
+                </div>
+                <div className="text-xs text-indigo-700 ml-6">
+                  {useTransferRequests 
+                    ? '✓ Define passenger transfers from source to destination'
+                    : '✓ Use simple pickup/delivery demands'}
+                </div>
+              </div>
+              
               {/* Google Maps Option */}
               <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3">
                 <div className="flex items-center gap-2 mb-2">
@@ -1040,11 +1210,11 @@ export default function VRPConfigUI() {
               {/* Solve Button */}
               <button
                 onClick={handleSolve}
-                disabled={isSolving || isLoadingRoutes}
+                disabled={(isSolving || isSolvingPDP || isLoadingRoutes)}
                 className="w-80 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg flex items-center gap-2 transition-colors shadow-md"
               >
                 <Play size={30} />
-                {isSolving || isLoadingRoutes ? 'Solving...' : 'Solve Route'}
+                {(isSolving || isSolvingPDP || isLoadingRoutes) ? 'Solving...' : 'Solve Route'}
               </button>
             </div>
           </div>
@@ -1113,6 +1283,187 @@ export default function VRPConfigUI() {
 
           {/* Sidebar */}
           <div className="space-y-6">
+            {/* Transfer Requests Section (when enabled) */}
+            {useTransferRequests && (
+              <div className="bg-white rounded-lg shadow-lg p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-gray-800 flex items-center gap-2">
+                    <Users size={18} />
+                    Transfer Requests
+                  </h3>
+                  <button
+                    onClick={addTransferRequest}
+                    className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm flex items-center gap-1"
+                  >
+                    <Plus size={16} />
+                    Add
+                  </button>
+                </div>
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                  {transferRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className={`p-3 rounded-lg border-2 ${
+                        selectedRequest === req.id
+                          ? 'border-indigo-500 bg-indigo-50'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                      onClick={() => setSelectedRequest(req.id)}
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <span className="font-semibold text-sm">Request {req.id}</span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeTransferRequest(req.id);
+                          }}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      
+                      <div className="space-y-2 text-sm">
+                        <div>
+                          <label className="text-xs text-gray-600">Pickup Location</label>
+                          <select
+                            value={req.pickup_location}
+                            onChange={(e) => updateTransferRequest(req.id, 'pickup_location', parseInt(e.target.value))}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          >
+                            {locations.map((loc, idx) => (
+                              <option key={idx} value={idx}>{idx}: {loc.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label className="text-xs text-gray-600">Delivery Location</label>
+                          <select
+                            value={req.delivery_location}
+                            onChange={(e) => updateTransferRequest(req.id, 'delivery_location', parseInt(e.target.value))}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          >
+                            {locations.map((loc, idx) => (
+                              <option key={idx} value={idx}>{idx}: {loc.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label className="text-xs text-gray-600">Passengers</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={req.passengers}
+                            onChange={(e) => updateTransferRequest(req.id, 'passengers', parseInt(e.target.value) || 1)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          />
+                        </div>
+                        
+                        <div>
+                          <label className="text-xs text-gray-600">Arrival Time at Pickup</label>
+                          <input
+                            type="time"
+                            value={minutesToTime(req.arrival_time_at_pickup)}
+                            onChange={(e) => updateTransferRequest(req.id, 'arrival_time_at_pickup', timeToMinutes(e.target.value))}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          />
+                          <div className="text-xs text-gray-500 mt-1">
+                            Pickup: {formatMinutes(req.pickup_time_window[0])} - {formatMinutes(req.pickup_time_window[1])}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            Delivery: {formatMinutes(req.delivery_time_window[0])} - {formatMinutes(req.delivery_time_window[1])}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {transferRequests.length === 0 && (
+                    <p className="text-sm text-gray-500 text-center py-4">No transfer requests. Click "Add" to create one.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Vehicles Section (when transfer requests enabled) */}
+            {useTransferRequests && (
+              <div className="bg-white rounded-lg shadow-lg p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-gray-800 flex items-center gap-2">
+                    <Truck size={18} />
+                    Vehicles
+                  </h3>
+                  <button
+                    onClick={addVehicle}
+                    className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm flex items-center gap-1"
+                  >
+                    <Plus size={16} />
+                    Add
+                  </button>
+                </div>
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                  {vehicles.map((vehicle) => (
+                    <div
+                      key={vehicle.id}
+                      className="p-3 rounded-lg border-2 border-gray-200"
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <span className="font-semibold text-sm">Vehicle {vehicle.id + 1}</span>
+                        <button
+                          onClick={() => removeVehicle(vehicle.id)}
+                          className="text-red-500 hover:text-red-700"
+                          disabled={vehicles.length <= 1}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      
+                      <div className="space-y-2 text-sm">
+                        <div>
+                          <label className="text-xs text-gray-600">Capacity</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={vehicle.capacity}
+                            onChange={(e) => updateVehicle(vehicle.id, 'capacity', e.target.value)}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          />
+                        </div>
+                        
+                        <div>
+                          <label className="text-xs text-gray-600">Start Location</label>
+                          <select
+                            value={vehicle.start_location}
+                            onChange={(e) => updateVehicle(vehicle.id, 'start_location', e.target.value)}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          >
+                            {locations.map((loc, idx) => (
+                              <option key={idx} value={idx}>{idx}: {loc.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label className="text-xs text-gray-600">Start Time</label>
+                          <input
+                            type="time"
+                            value={minutesToTime(vehicle.start_time)}
+                            onChange={(e) => updateVehicle(vehicle.id, 'start_time', timeToMinutes(e.target.value))}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Locations List */}
             <div className="bg-white rounded-lg shadow-lg p-4">
               <div className="flex items-center justify-between mb-4">
@@ -1189,7 +1540,8 @@ export default function VRPConfigUI() {
               </div>
             </div>
 
-            {/* Quick Config */}
+            {/* Quick Config (only for old VRP mode) */}
+            {!useTransferRequests && (
             <div className="bg-white rounded-lg shadow-lg p-4">
               <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
                 <Truck size={18} />
@@ -1302,6 +1654,7 @@ export default function VRPConfigUI() {
 
               </div>
             </div>
+            )}
 
             {/* Summary */}
             <div className="bg-white rounded-lg shadow-lg p-4">
@@ -1311,10 +1664,41 @@ export default function VRPConfigUI() {
                   <span className="text-gray-600">Locations:</span>
                   <span className="font-semibold">{locations.length}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Vehicles:</span>
-                  <span className="font-semibold">{numVehicles}</span>
-                </div>
+                {useTransferRequests ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Transfer Requests:</span>
+                      <span className="font-semibold">{transferRequests.length}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Total Passengers:</span>
+                      <span className="font-semibold">
+                        {transferRequests.reduce((sum, req) => sum + req.passengers, 0)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Vehicles:</span>
+                      <span className="font-semibold">{vehicles.length}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Total Capacity:</span>
+                      <span className="font-semibold">
+                        {vehicles.reduce((sum, v) => sum + v.capacity, 0)}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Vehicles:</span>
+                      <span className="font-semibold">{numVehicles}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Capacity/Vehicle:</span>
+                      <span className="font-semibold">{vehicleCapacity}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between">
                   <span className="text-gray-600">Total Capacity:</span>
                   <span className="font-semibold">{numVehicles * vehicleCapacity}</span>
