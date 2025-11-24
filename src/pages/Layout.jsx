@@ -8,7 +8,6 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import { IconButton, Paper, Slide } from "@mui/material";
 import TopToolBar from "../components/TopToolBar";
-import LogoutModal from "../components/LogoutModal";
 
 const DRAWER_WIDTH = {
   MOBILE: "15%",
@@ -27,7 +26,6 @@ export default function Layout() {
   const [showMobileNav, setShowMobileNav] = React.useState(true);
   const lastScrollTop = React.useRef(0);
   const isChatPage = false;
-  const [isLogoutModal, setIsLogoutModal] = React.useState(false);
 
   const [windowWidth, setWindowWidth] = React.useState(window.innerWidth);
   React.useEffect(() => {
@@ -86,7 +84,7 @@ export default function Layout() {
           backgroundColor: "var(--bg-secondary)",
           borderBottom: "1px solid rgba(0,0,0,0.05)",
         }}>
-          <TopToolBar handleLogout={() => setIsLogoutModal(true)} />
+          <TopToolBar />
         </AppBar>
       )}
 
@@ -100,7 +98,7 @@ export default function Layout() {
           ModalProps={{ keepMounted: true }}
           sx={{ display: "block", "& .MuiDrawer-paper": { boxSizing: "border-box", width: DRAWER_WIDTH.MOBILE, backgroundColor: "var(--sidebar-bg)", color: "var(--sidebar-text)", overflowX: "hidden", transition: "all 225ms cubic-bezier(0.4, 0, 0.2, 1)", borderTopRightRadius: "16px", borderBottomRightRadius: "16px", zIndex: 1300 }, "& .MuiBackdrop-root": { backgroundColor: "rgba(0, 0, 0, 0.3)", backdropFilter: "blur(4px)", zIndex: 1250 } }}
         >
-          <Sidebar handleLogout={() => setIsLogoutModal(true)} isMobile={true} onLinkClick={handleSidebarClose} />
+          <Sidebar isMobile={true} onLinkClick={handleSidebarClose} />
         </Drawer>
 
         {/* Permanent Drawer - appears only on screens >900px */}
@@ -110,7 +108,6 @@ export default function Layout() {
           open={drawerOpen}
         >
           <Sidebar
-            handleLogout={() => setIsLogoutModal(true)}
             isMobile={false}
             onLinkClick={null}
             drawerOpen={drawerOpen}
@@ -133,7 +130,6 @@ export default function Layout() {
         <Outlet />
       </Box>
 
-      <LogoutModal open={isLogoutModal} onClose={() => setIsLogoutModal(false)} />
     </Box>
   );
 }

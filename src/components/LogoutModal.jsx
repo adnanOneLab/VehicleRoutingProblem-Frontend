@@ -1,6 +1,5 @@
 import { Dialog, DialogContent } from "@mui/material";
 import { useThemeContext } from "../context/ThemeContext";
-import { useAuth0 } from "@auth0/auth0-react";
 import CommonButton from "./CommonButton";
 
 const LogoutModal = ({ open, onClose }) => {
@@ -8,7 +7,6 @@ const LogoutModal = ({ open, onClose }) => {
     onClose(false);
   };
 
-  const { logout } = useAuth0();
   const { darkMode } = useThemeContext();
 
   return (
@@ -42,7 +40,7 @@ const LogoutModal = ({ open, onClose }) => {
           }} variant="outline" size="md">No</CommonButton>
           <CommonButton onClick={(e) => {
             e.preventDefault();
-            logout({ logoutParams: { returnTo: window.location.origin } })
+            onClose(false)
           }} variant="filled" size="md">Yes</CommonButton>
         </div>
       </form>

@@ -6,7 +6,7 @@ import { useThemeContext } from '../context/ThemeContext';
 import { useSelector } from 'react-redux';
 import { selectPageTitle, selectSubTitle } from '../features/ui/uiSlice';
 
-export default function TopToolBar({ handleLogout }) {
+export default function TopToolBar() {
   const { darkMode, toggleTheme } = useThemeContext();
   const pageTitle = useSelector(selectPageTitle);
   const subTitle = useSelector(selectSubTitle);
@@ -51,7 +51,7 @@ export default function TopToolBar({ handleLogout }) {
         {darkMode ? <Brightness2OutlinedIcon fontSize="small" /> : <WbSunnyOutlinedIcon fontSize="small" />}
       </div>
 
-      <ProfileAvatar handleLogout={handleLogout} />
+      <ProfileAvatar />
     </Toolbar>
   );
 }

@@ -4,14 +4,12 @@ import logo from "../assets/logo-white.png";
 import { CgFileDocument } from "react-icons/cg";
 import { BsChatDots } from "react-icons/bs";
 import { IconButton, Tooltip } from "@mui/material";
-import LogoutIcon from "@mui/icons-material/Logout";
 import { ChevronLeft, ChevronRight } from "@mui/icons-material";
 import Brightness2OutlinedIcon from "@mui/icons-material/Brightness2Outlined";
 import WbSunnyOutlinedIcon from "@mui/icons-material/WbSunnyOutlined";
 import { useThemeContext } from "../context/ThemeContext";
 
 export default function Sidebar({
-  handleLogout,
   isMobile,
   onLinkClick,
   drawerOpen,
@@ -109,9 +107,6 @@ export default function Sidebar({
             )}
           </div>
 
-          <IconButton className="!text-white" onClick={handleLogout}>
-            <LogoutIcon />
-          </IconButton>
         </div>
       </div>
     </div>
