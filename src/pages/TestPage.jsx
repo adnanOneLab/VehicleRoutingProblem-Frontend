@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Truck, MapPin, Clock, Package, Plus, Trash2, Play, Map as MapIcon, CheckCircle, AlertCircle } from 'lucide-react';
+import { Truck, MapPin, Clock, Package, Plus, Trash2, Play, Map as MapIcon, CheckCircle, AlertCircle, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import { useSolveVRPMutation, useGetGoogleMapsDistanceMatrixMutation } from '../services/mapsOR';
 import { getGoogleMapsRoute } from '../utils/googleMapsRouting';
 
@@ -44,6 +44,7 @@ export default function VRPConfigUI() {
   const [routeLines, setRouteLines] = useState([]);
   const [isLoadingRoutes, setIsLoadingRoutes] = useState(false);
   const [useGoogleMaps, setUseGoogleMaps] = useState(false); // Toggle for Google Maps vs OSRM
+  const [showInstructions, setShowInstructions] = useState(true); // Instructions panel visibility
 
   // RTK Query hooks
   const [solveVRP, { isLoading: isSolving }] = useSolveVRPMutation();
@@ -419,6 +420,15 @@ export default function VRPConfigUI() {
 
       const result = await solveVRP(data).unwrap();
       setSolution(result.solution);
+      
+      // Log route information for debugging
+      console.log('VRP Solution:', result.solution);
+      console.log('Number of routes:', result.solution.routes?.length);
+      result.solution.routes?.forEach((route) => {
+        const activeStops = route.stops?.filter(s => s.location_index !== 0).length || 0;
+        console.log(`Vehicle ${route.vehicle_id + 1}: ${activeStops} stops, ${route.total_distance} km`);
+      });
+      
       await visualizeRoutes(result.solution);
       setIsLoadingRoutes(false);
     } catch (err) {
@@ -511,7 +521,32 @@ export default function VRPConfigUI() {
           locations[stop.location_index] && stop.location_index !== 0
         );
         
-        if (validStops.length === 0) continue; // Skip empty routes
+        // Show empty routes too (vehicles that stay at depot) - draw a small indicator
+        if (validStops.length === 0) {
+          // Draw a small marker at depot to show this vehicle is unused
+          const routeColor = routeColors[routeIdx % routeColors.length];
+          const routeNumber = route.vehicle_id + 1;
+          const depot = [locations[0].lat, locations[0].lng];
+          
+          // Add a small circle marker at depot with vehicle number
+          const unusedMarker = L.circleMarker(depot, {
+            radius: 8,
+            fillColor: routeColor,
+            color: '#fff',
+            weight: 2,
+            opacity: 0.7,
+            fillOpacity: 0.5
+          }).addTo(map);
+          
+          unusedMarker.bindPopup(`
+            <b style="color: ${routeColor};">Vehicle ${routeNumber}</b><br>
+            <span style="color: #666;">Unused - No assignments</span><br>
+            <small>This vehicle stays at the depot</small>
+          `);
+          
+          newLines.push(unusedMarker);
+          continue;
+        }
         
         const waypoints = validStops.map(stop => [
           locations[stop.location_index].lat, 
@@ -550,16 +585,30 @@ export default function VRPConfigUI() {
             }).addTo(map);
             
             // Build detailed popup with stop order
-            let popupContent = `<b style="color: ${routeColor};">Route ${routeNumber}</b><br>`;
+            let popupContent = `<div style="min-width: 200px;">`;
+            popupContent += `<b style="color: ${routeColor}; font-size: 14px;">Vehicle ${routeNumber} Route</b><br>`;
+            popupContent += `<div style="background: ${routeColor}20; padding: 8px; border-radius: 4px; margin: 5px 0;">`;
             popupContent += `<b>Distance:</b> ${route.total_distance} km<br>`;
-            popupContent += `<b>Stops:</b> ${validStops.length}<br><hr>`;
-            popupContent += `<b>Visit Order:</b><ol style="margin: 5px 0; padding-left: 20px;">`;
-            popupContent += `<li>Depot (Start)</li>`;
+            popupContent += `<b>Stops:</b> ${validStops.length} location(s)<br>`;
+            if (route.total_time) {
+              popupContent += `<b>Total Time:</b> ${Math.round(route.total_time)} min<br>`;
+            }
+            popupContent += `</div><hr style="margin: 8px 0;">`;
+            popupContent += `<b>Visit Order:</b><ol style="margin: 5px 0; padding-left: 20px; font-size: 12px;">`;
+            popupContent += `<li><strong>Depot</strong> (Start)</li>`;
             validStops.forEach((stop) => {
               const loc = locations[stop.location_index];
-              popupContent += `<li>${loc.name} ${stop.arrival_time !== undefined ? `(Arrival: ${formatMinutes(stop.arrival_time)})` : ''}</li>`;
+              popupContent += `<li><strong>${loc.name}</strong>`;
+              if (stop.arrival_time !== undefined) {
+                popupContent += ` - Arrives: ${formatMinutes(stop.arrival_time)}`;
+              }
+              if (stop.load !== 0) {
+                popupContent += ` (${stop.load > 0 ? '+' : ''}${stop.load} passengers)`;
+              }
+              popupContent += `</li>`;
             });
-            popupContent += `<li>Depot (End)</li></ol>`;
+            popupContent += `<li><strong>Depot</strong> (End)</li></ol>`;
+            popupContent += `</div>`;
             
             polyline.bindPopup(popupContent);
             newLines.push(polyline);
@@ -644,6 +693,208 @@ export default function VRPConfigUI() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
 
       <div className="max-w-8xl mx-auto">
+        {/* Instructions Panel */}
+        {showInstructions && (
+          <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border-2 border-indigo-200 rounded-lg p-6 mb-6 shadow-lg">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <Info className="text-indigo-600 flex-shrink-0" size={28} />
+                <h2 className="text-2xl font-bold text-indigo-900">How to Use the VRP Tool</h2>
+              </div>
+              <button
+                onClick={() => setShowInstructions(false)}
+                className="text-indigo-600 hover:text-indigo-800 transition-colors"
+                aria-label="Hide instructions"
+              >
+                <ChevronUp size={24} />
+              </button>
+            </div>
+            
+            <div className="grid md:grid-cols-2 gap-6 text-gray-700">
+              <div>
+                <h3 className="font-semibold text-indigo-800 mb-3 flex items-center gap-2">
+                  <MapPin size={18} />
+                  Step 1: Add Locations
+                </h3>
+                <ul className="space-y-2 text-sm ml-6">
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span><strong>Click anywhere on the map</strong> to add a new location</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span><strong>Drag markers</strong> to reposition locations</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span><strong>Click a marker</strong> to select and edit it in the sidebar</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>The <strong>red marker (0)</strong> is your depot/warehouse - cannot be removed</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-indigo-800 mb-3 flex items-center gap-2">
+                  <Clock size={18} />
+                  Step 2: Set Time Windows
+                </h3>
+                <ul className="space-y-2 text-sm ml-6">
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span><strong>Select a location</strong> from the list to edit its time window</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Set the <strong>start and end times</strong> when vehicles can arrive</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span><strong>Allow 2-3 hours</strong> per location for travel time between stops</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Depot (location 0) is available <strong>all day</strong></span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-indigo-800 mb-3 flex items-center gap-2">
+                  <Package size={18} />
+                  Step 3: Configure Vehicles
+                </h3>
+                <ul className="space-y-2 text-sm ml-6">
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Set the <strong>number of vehicles</strong> available</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Set <strong>capacity per vehicle</strong> (for pickup/delivery)</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Set <strong>demand</strong> for each location (positive = pickup, negative = delivery)</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Ensure total capacity ≥ total demand</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-indigo-800 mb-3 flex items-center gap-2">
+                  <Play size={18} />
+                  Step 4: Solve & View Routes
+                </h3>
+                <ul className="space-y-2 text-sm ml-6">
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Click <strong>"Solve Route"</strong> to find optimal routes</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Routes are displayed with <strong>different colors</strong> on the map</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Each route shows <strong>visit order</strong> and arrival times</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-indigo-600 font-bold">•</span>
+                    <span>Enable <strong>Google Maps</strong> for traffic-aware routing (requires API key)</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-indigo-200">
+              {/* <h3 className="font-semibold text-indigo-800 mb-3">🚗 How Multiple Vehicles Work</h3>
+              <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 mb-4">
+                <p className="text-sm text-gray-700 mb-2">
+                  <strong>Important:</strong> The solver automatically assigns locations to vehicles to minimize total distance. 
+                  <strong className="text-indigo-800"> Each vehicle gets its own unique route</strong> - they do NOT follow the same path!
+                </p>
+                <ul className="text-sm text-gray-700 space-y-1 ml-4 list-disc">
+                  <li>Each vehicle is assigned a <strong>different set of locations</strong> to visit</li>
+                  <li>Routes are shown in <strong>different colors</strong> on the map (Red, Blue, Green, etc.)</li>
+                  <li>Not all vehicles may be used if fewer vehicles can handle all locations efficiently</li>
+                  <li>If a vehicle has no assignments, it stays at the depot (shown as a small circle marker)</li>
+                  <li>The solver optimizes to minimize total distance across all vehicles</li>
+                </ul>
+              </div> */}
+              
+              {/* <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-4 mb-4">
+                <h4 className="font-semibold text-yellow-900 mb-2">🔧 How to Trigger Multiple Vehicles:</h4>
+                <p className="text-sm text-yellow-800 mb-2">
+                  The solver will use multiple vehicles when it's more efficient than using one. Here's how to ensure multiple vehicles are used:
+                </p>
+                <ol className="text-sm text-yellow-800 space-y-2 ml-4 list-decimal">
+                  <li>
+                    <strong>Add more locations:</strong> With 5+ locations spread across the map, the solver is more likely to split them across vehicles
+                  </li>
+                  <li>
+                    <strong>Use capacity constraints:</strong> Set demands that exceed a single vehicle's capacity. For example:
+                    <ul className="ml-4 mt-1 list-disc">
+                      <li>Vehicle capacity: 10</li>
+                      <li>Location 1 demand: +8 (pickup)</li>
+                      <li>Location 2 demand: +5 (pickup)</li>
+                      <li>Total demand (13) &gt; capacity (10) → Forces 2 vehicles</li>
+                    </ul>
+                  </li>
+                  <li>
+                    <strong>Use conflicting time windows:</strong> If locations have overlapping or tight time windows that can't be reached by one vehicle:
+                    <ul className="ml-4 mt-1 list-disc">
+                      <li>Location 1: 8:00 AM - 9:00 AM</li>
+                      <li>Location 2: 8:30 AM - 9:30 AM (overlaps with Location 1)</li>
+                      <li>If travel time between them is 1 hour → Requires 2 vehicles</li>
+                    </ul>
+                  </li>
+                  <li>
+                    <strong>Spread locations far apart:</strong> Locations on opposite sides of the map are more likely to be split across vehicles
+                  </li>
+                  <li>
+                    <strong>Reduce vehicle capacity:</strong> Lower capacity (e.g., 5 instead of 10) makes it harder for one vehicle to handle all locations
+                  </li>
+                </ol>
+                <p className="text-xs text-yellow-700 mt-3 italic">
+                  💡 <strong>Quick Test:</strong> Try 4-5 locations with vehicle capacity of 5 and set some demands to +3 or +4. This will likely trigger 2 vehicles!
+                </p>
+              </div> */}
+              
+              <h3 className="font-semibold text-indigo-800 mb-2">💡 Tips for Best Results</h3>
+              <div className="grid md:grid-cols-2 gap-4 text-sm text-gray-600">
+                <div>
+                  <p className="mb-1"><strong>Time Windows:</strong> Make them wide enough (2-3 hours) to allow travel between locations</p>
+                  <p className="mb-1"><strong>Vehicles:</strong> Start with fewer vehicles and add more if no solution is found</p>
+                  <p className="mb-1"><strong>Capacity:</strong> If demand at a location exceeds vehicle capacity, you may need to split it into multiple nodes</p>
+                </div>
+                <div>
+                  <p className="mb-1"><strong>Locations:</strong> Ensure all locations are reachable within the time windows</p>
+                  <p className="mb-1"><strong>Google Maps:</strong> Use for real-world routing with traffic data and road closures</p>
+                  <p className="mb-1"><strong>Multiple Vehicles:</strong> The solver will automatically distribute locations across vehicles for optimal routing</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Show Instructions Button (when hidden) */}
+        {!showInstructions && (
+          <button
+            onClick={() => setShowInstructions(true)}
+            className="w-full bg-indigo-100 hover:bg-indigo-200 border border-indigo-300 rounded-lg p-3 mb-6 flex items-center justify-center gap-2 text-indigo-700 font-medium transition-colors"
+          >
+            <Info size={20} />
+            <span>Show Instructions</span>
+            <ChevronDown size={20} />
+          </button>
+        )}
+
         {/* Error Alert */}
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
@@ -665,26 +916,89 @@ export default function VRPConfigUI() {
 
         {/* Success Alert */}
         {solution && !error && (
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4 flex items-center gap-3">
-            <CheckCircle className="text-green-600" size={24} />
-            <div className="flex-1">
-              <h3 className="font-semibold text-green-800">Solution Found!</h3>
-              <p className="text-green-600 text-sm">
-                Total Distance: {solution.total_distance} km | 
-                Routes: {solution.routes?.length || 0} | 
-                Status: {solution.status}
-              </p>
+          <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-3">
+                <CheckCircle className="text-green-600" size={24} />
+                <div>
+                  <h3 className="font-semibold text-green-800">Solution Found!</h3>
+                  <p className="text-green-600 text-sm">
+                    Total Distance: {solution.total_distance} km | 
+                    Total Vehicles: {solution.routes?.length || 0} | 
+                    Active Routes: {solution.routes?.filter(r => r.stops && r.stops.length > 2).length || 0} | 
+                    Status: {solution.status}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setSolution(null);
+                  routeLines.forEach(line => line.remove());
+                  setRouteLines([]);
+                }}
+                className="text-green-600 hover:text-green-800 px-3 py-1 rounded hover:bg-green-100"
+              >
+                Clear
+              </button>
             </div>
-            <button
-              onClick={() => {
-                setSolution(null);
-                routeLines.forEach(line => line.remove());
-                setRouteLines([]);
-              }}
-              className="text-green-600 hover:text-green-800"
-            >
-              Clear
-            </button>
+            
+            {/* Vehicle Routes Summary */}
+            {solution.routes && solution.routes.length > 0 && (
+              <div className="mt-3 pt-3 border-t border-green-200">
+                <h4 className="font-semibold text-green-800 mb-2 text-sm">Vehicle Assignments:</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {solution.routes.map((route, idx) => {
+                    const routeColors = ['#FF0000', '#0066FF', '#00AA00', '#FFAA00', '#AA00FF', '#00AAAA'];
+                    const routeColor = routeColors[idx % routeColors.length];
+                    const activeStops = route.stops?.filter(s => s.location_index !== 0).length || 0;
+                    const isActive = route.stops && route.stops.length > 2;
+                    
+                    return (
+                      <div 
+                        key={idx}
+                        className={`p-2 rounded text-xs border-2 ${
+                          isActive 
+                            ? 'bg-white border-green-300' 
+                            : 'bg-gray-50 border-gray-200 opacity-60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 mb-1">
+                          <div 
+                            className="w-4 h-4 rounded-full border-2 border-white shadow-sm"
+                            style={{ backgroundColor: routeColor }}
+                          ></div>
+                          <span className="font-semibold">
+                            Vehicle {route.vehicle_id + 1}
+                            {!isActive && <span className="text-gray-500"> (Unused)</span>}
+                          </span>
+                        </div>
+                        {isActive ? (
+                          <>
+                            <div className="text-gray-600">
+                              <span className="font-medium">{activeStops} stops</span> | {route.total_distance} km
+                            </div>
+                            <div className="text-gray-500 mt-1 truncate">
+                              {route.stops
+                                .filter(s => s.location_index !== 0)
+                                .slice(0, 3)
+                                .map(s => locations[s.location_index]?.name || `Loc ${s.location_index}`)
+                                .join(' → ')}
+                              {activeStops > 3 && '...'}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="text-gray-500 italic">No assignments - stays at depot</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-green-700 mt-2">
+                  💡 <strong>Note:</strong> The solver automatically assigns locations to vehicles to minimize total distance. 
+                  Not all vehicles may be used if fewer vehicles can handle all locations efficiently.
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -759,13 +1073,40 @@ export default function VRPConfigUI() {
                 className="relative"
               />
               <div className="p-4 bg-gray-50 text-sm text-gray-600">
-                <p><strong>Instructions:</strong></p>
-                <ul className="list-disc list-inside space-y-1 mt-2">
+                <p><strong>Map Instructions:</strong></p>
+                <ul className="list-disc list-inside space-y-1 mt-2 mb-3">
                   <li>Click anywhere on the map to add a new location</li>
                   <li>Drag markers to reposition locations</li>
                   <li>Distances are auto-calculated based on coordinates</li>
                   <li>Click markers to select and edit in the sidebar</li>
                 </ul>
+                
+                {/* Route Legend */}
+                {solution && solution.routes && (
+                  <div className="mt-3 pt-3 border-t border-gray-300">
+                    <p className="font-semibold mb-2">Route Colors:</p>
+                    <div className="grid grid-cols-2 gap-1 text-xs">
+                      {solution.routes.map((route, idx) => {
+                        const routeColors = ['#FF0000', '#0066FF', '#00AA00', '#FFAA00', '#AA00FF', '#00AAAA'];
+                        const routeColor = routeColors[idx % routeColors.length];
+                        const activeStops = route.stops?.filter(s => s.location_index !== 0).length || 0;
+                        const isActive = route.stops && route.stops.length > 2;
+                        
+                        return (
+                          <div key={idx} className="flex items-center gap-2">
+                            <div 
+                              className="w-3 h-3 rounded-full border border-gray-400"
+                              style={{ backgroundColor: routeColor }}
+                            ></div>
+                            <span className={isActive ? 'text-gray-700' : 'text-gray-400'}>
+                              Vehicle {route.vehicle_id + 1} {isActive ? `(${activeStops} stops)` : '(unused)'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -917,6 +1258,11 @@ export default function VRPConfigUI() {
                       <div className="text-xs text-gray-500 mt-1">
                         {demands[selectedLocation] > 0 ? 'Pickup' : demands[selectedLocation] < 0 ? 'Dropoff' : 'No change'}
                       </div>
+                      {selectedLocation !== 0 && (
+                        <div className="text-xs text-yellow-600 mt-1">
+                          💡 <strong>Tip:</strong> High demands (close to vehicle capacity) help trigger multiple vehicles
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -932,6 +1278,9 @@ export default function VRPConfigUI() {
                     min="1"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   />
+                  <div className="text-xs text-gray-500 mt-1">
+                    Available vehicles in fleet
+                  </div>
                 </div>
                 
                 <div>
@@ -943,6 +1292,12 @@ export default function VRPConfigUI() {
                     min="1"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   />
+                  <div className="text-xs text-gray-500 mt-1">
+                    Max passengers/load per vehicle
+                  </div>
+                  <div className="text-xs text-yellow-600 mt-1">
+                    💡 <strong>Lower capacity</strong> (e.g., 5-8) makes multiple vehicles more likely
+                  </div>
                 </div>
 
               </div>
@@ -968,6 +1323,23 @@ export default function VRPConfigUI() {
                   <span className="text-gray-600">Total Demand:</span>
                   <span className="font-semibold">{demands.reduce((a, b) => a + Math.abs(b), 0)}</span>
                 </div>
+                {demands.reduce((a, b) => a + Math.abs(b), 0) > vehicleCapacity && (
+                  <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs">
+                    <p className="text-blue-800 font-semibold">💡 Multiple Vehicles Likely</p>
+                    <p className="text-blue-700">
+                      Total demand ({demands.reduce((a, b) => a + Math.abs(b), 0)}) exceeds single vehicle capacity ({vehicleCapacity}). 
+                      The solver will likely use multiple vehicles.
+                    </p>
+                  </div>
+                )}
+                {locations.length >= 5 && (
+                  <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-xs">
+                    <p className="text-green-800 font-semibold">✓ Good for Multi-Vehicle</p>
+                    <p className="text-green-700">
+                      With {locations.length} locations, the solver may split routes across multiple vehicles for efficiency.
+                    </p>
+                  </div>
+                )}
                 {solution && (
                   <>
                     <div className="border-t pt-2 mt-2">
