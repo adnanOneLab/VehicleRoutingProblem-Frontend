@@ -919,27 +919,27 @@ export default function VRPConfigUI() {
           <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3">
-                <CheckCircle className="text-green-600" size={24} />
+            <CheckCircle className="text-green-600" size={24} />
                 <div>
-                  <h3 className="font-semibold text-green-800">Solution Found!</h3>
-                  <p className="text-green-600 text-sm">
-                    Total Distance: {solution.total_distance} km | 
+              <h3 className="font-semibold text-green-800">Solution Found!</h3>
+              <p className="text-green-600 text-sm">
+                Total Distance: {solution.total_distance} km | 
                     Total Vehicles: {solution.routes?.length || 0} | 
                     Active Routes: {solution.routes?.filter(r => r.stops && r.stops.length > 2).length || 0} | 
-                    Status: {solution.status}
-                  </p>
+                Status: {solution.status}
+              </p>
                 </div>
-              </div>
-              <button
-                onClick={() => {
-                  setSolution(null);
-                  routeLines.forEach(line => line.remove());
-                  setRouteLines([]);
-                }}
+            </div>
+            <button
+              onClick={() => {
+                setSolution(null);
+                routeLines.forEach(line => line.remove());
+                setRouteLines([]);
+              }}
                 className="text-green-600 hover:text-green-800 px-3 py-1 rounded hover:bg-green-100"
-              >
-                Clear
-              </button>
+            >
+              Clear
+            </button>
             </div>
             
             {/* Vehicle Routes Summary */}

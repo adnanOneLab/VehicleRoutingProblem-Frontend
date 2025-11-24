@@ -68,6 +68,25 @@ export const mapORApi = api.injectEndpoints({
         body: { locations },
       }),
     }),
+
+    // Solve Pickup and Delivery Problem (PDP) with transfer requests
+    solvePDP: builder.mutation({
+      query: (pdpData) => ({
+        url: "/vehicle_routing/solve-pdp",
+        method: "POST",
+        body: pdpData,
+      }),
+      transformResponse: (response) => {
+        return response;
+      },
+      transformErrorResponse: (error) => {
+        return {
+          status: error.status,
+          message: error.data?.error || "Failed to solve PDP problem",
+          details: error.data?.details || null,
+        };
+      },
+    }),
   }),
   overrideExisting: false,
 });
@@ -80,4 +99,5 @@ export const {
   useDeleteVRPConfigMutation,
   useValidateVRPMutation,
   useGetGoogleMapsDistanceMatrixMutation,
+  useSolvePDPMutation,
 } = mapORApi;
